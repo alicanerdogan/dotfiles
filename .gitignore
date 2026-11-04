@@ -1,2 +1,9 @@
 .config/nvim/lua/user.lua
 
+# fish runtime / machine-local files (the live dir is a symlink into this repo)
+.config/fish/fish_variables
+.config/fish/conf.d/fish_frozen_*.fish
+.config/fish/config.user.fish
+
+# pi state created in the current directory
+.pi/

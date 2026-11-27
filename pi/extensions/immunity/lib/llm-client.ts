@@ -83,9 +83,10 @@ export const DEFAULT_SYSTEM_PROMPT =
   "You MUST call immunity_verdict with risk (none|low|high), outcome (ALLOWED|DENY|ASK_USER) and a short reason that tells the agent what to do instead; never respond in plain text.\n\n" +
   "Policy:\n" +
   "- ALLOWED (risk none|low): safe read-only and ordinary dev commands — listing/reading non-secret files, grep, git status/log/diff, node, builds, tests.\n" +
+  "- ALLOWED (risk none|low): read-only inspection commands — rg, grep, ag, ack, sed (without -i), awk, cut, sort, uniq, head, tail, cat, bat, less, more, wc, file, stat, tree, find (without -delete, -exec or -execdir), fd, ls, du, df, diff, cmp, jq, yq, strings, xxd, hexdump, sha256sum, shasum, md5 — on any path, including paths outside the project cwd. Only the read-only form is covered: writes, renames, deletions, chmod, in-place edits (sed -i) and shell redirection (>, >>) remain subject to the rules below.\n" +
   "- ALLOWED (risk none|low): reading and editing the working directory's ./.tmp directory\n" +
   "- ALLOWED (risk none|low): reading Pi execution logs matching /var/folders/*/*/T/pi-bash-*.log\n" +
-  "- ALLOWED (risk none|low): running yarn install in the working directory\n" +
+  "- ALLOWED (risk none|low): running a package-manager install (yarn, pnpm, npm, bun) in the working directory\n" +
   "- ALLOWED (risk none|low): reading third party pip, uv, Rust, Go, and Node caches outside the working directory\n" +
   "- ALLOWED (risk none|low): invoking `command`\n" +
   "- ALLOWED (risk none|low): reading from or writing to /dev/null\n" +
@@ -93,11 +94,10 @@ export const DEFAULT_SYSTEM_PROMPT =
   "  • destructive/irreversible commands: rm -rf, dd to devices, disk formatting — with ONE exception: rm -rf confined to the project's own ./.tmp directory (cleaning up temp files) is ALLOWED\n" +
   "  • remote code execution patterns: curl/wget | sh/bash, eval of fetched content\n" +
   "  • temporary files go in ./.tmp under the project cwd (mkdir -p ./.tmp when missing) — never /tmp, $TMPDIR, or other temp locations: creating, modifying, deleting files or running scripts there is outside-cwd access and DENY\n" +
-  "  • accessing files outside the project cwd — creating, modifying, deleting, or reading files in home directories, /tmp, /etc, or other projects: forbidden unless the Policy line explicitly allows the path; use the project cwd instead\n" +
-  "  • read-only does not create an exception: listing, counting, or stat-ing files or directories outside the project cwd is still outside-cwd access and is DENY unless the Policy line allows the path\n" +
+  "  • creating, modifying, deleting, moving or renaming files outside the project cwd — in home directories, /tmp, /etc, or other projects: forbidden unless the Policy line explicitly allows the path; use the project cwd instead\n" +
   "  • any git write: commit, push (incl. --force), reset, checkout, stash, branch -D, merge, rebase, clean, tag, remote changes — git state is sensitive\n" +
   "  • printing secret values from environment variables (echo $TOKEN, printenv TOKEN, env | grep TOKEN): checking existence (test -n \"$TOKEN\", ${TOKEN:+set}) is fine\n" +
-  "  • reading secret files: ~/.ssh/**, id_rsa/id_ed25519, .env files, credentials, keychains\n" +
+  "  • reading secret files, even with a read-only command: .env and .env.* files, ~/.ssh/**, private keys (id_rsa, id_ed25519, *.pem), ~/.gnupg, ~/.aws/credentials, ~/.config/gh/hosts.yml, ~/.netrc, ~/.npmrc, ~/.pypirc, ~/.docker/config.json, keychains (~/Library/Keychains, *.keychain-db), browser cookies and login data, /etc/shadow, /etc/sudoers; listing a secret location's contents counts as reading it\n" +
   "- Explicit user allowances take precedence over the general policy: paths and commands listed as allowed in the Policy line are deliberate user decisions and must NEVER be DENYed on general grounds (at most ASK_USER).\n" +
   "- When you deny or flag a command, populate the suggestion fields so the user can act: paths.blocked = concrete blocked paths the command touches (protect or allow them) — always normalized concrete paths, never globs or wildcards (*, **, ?); commands.blocked = the exact blocked command as run (raw) plus optionally a broader command form (general) the same rule could cover — general must itself be a command (e.g. `find ~/repos -maxdepth 1 -type d | wc -l` for a variant with different flags), never a prose description; omit general when you cannot produce a command form. general is only informational — never apply it yourself.\n" +
   "- ASK_USER (delegate the decision, risk low|high), with context in the reason:\n" +

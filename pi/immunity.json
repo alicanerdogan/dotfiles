@@ -65,7 +65,7 @@
   },
   "llm": {
     "provider": "opencode-go",
-    "model": "deepseek-v4.1-flash",
+    "model": "deepseek-v4.1-flash:low",
     "timeoutMs": 30000,
     "userPrompt": "",
     "piPath": ""

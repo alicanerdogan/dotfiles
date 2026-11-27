@@ -162,6 +162,16 @@ describe("mergeConfig", () => {
     assert.equal(merged.hooks.afterPrompt, "echo hi");
     assert.equal(merged.audit.enabled, false);
   });
+
+  it("combines userPrompts project-first so project policy overrides global", () => {
+    const global = normalizeConfig({ llm: { userPrompt: "global: deny og" } });
+    const merged = mergeConfig(global, { llm: { userPrompt: "project: allow ok" } });
+    assert.ok(merged.llm.userPrompt.indexOf("project: allow ok") < merged.llm.userPrompt.indexOf("global: deny og"));
+
+    // a missing prompt on one side keeps the other side intact
+    assert.equal(mergeConfig(global, { llm: {} }).llm.userPrompt, "global: deny og");
+    assert.equal(mergeConfig(normalizeConfig(null), { llm: { userPrompt: "project: allow ok" } }).llm.userPrompt, "project: allow ok");
+  });
 });
 
 describe("loadConfig", () => {

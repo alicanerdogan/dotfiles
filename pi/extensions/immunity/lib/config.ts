@@ -21,10 +21,12 @@
  *
  * Merge (local overrules global): scalar sections are project-overrides-global;
  * rules are concatenated with PROJECT rules first (priority by order — both
- * for deterministic evaluation and for the LLM policy feed). Conflicts are
- * resolved by the evaluator (safest action wins); the LLM receives the
- * ordered list and resolves conflicts itself. `$schema` is tolerated on read
- * but never stamped on write.
+ * for deterministic evaluation and for the LLM policy feed). llm.userPrompt
+ * is also concatenated — PROJECT prompt first — so project policy wins on
+ * conflicts without dropping the global policy. Conflicts are resolved by
+ * the evaluator (safest action wins); the LLM receives the ordered list and
+ * resolves conflicts itself. `$schema` is tolerated on read but never
+ * stamped on write.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -209,6 +211,25 @@ function rulesOf(section: Record<string, unknown> | null, key: string): unknown[
 }
 
 /**
+ * Combine the two policy prompts: project first (higher priority on
+ * conflicts), global second. An empty prompt contributes nothing, so a
+ * scope without a prompt keeps the other scope's policy intact.
+ */
+function mergeUserPrompt(globalPrompt: string, projectPrompt: string | null): string {
+  const project = projectPrompt?.trim();
+  const global = globalPrompt.trim();
+  if (!project) return global;
+  if (!global) return project;
+  return [
+    "Project policy (higher priority — overrides the global policy on conflicts):",
+    project,
+    "",
+    "Global policy:",
+    global,
+  ].join("\n");
+}
+
+/**
  * Merge a raw project config over a normalized global config.
  * - Scalars: project value when present and valid, else keep global.
  * - Rules: union, PROJECT entries first — project rules overrule global
@@ -242,7 +263,7 @@ export function mergeConfig(global: ImmunityConfig, projectRaw: Record<string, u
       disabled: asBooleanOr(pl, "disabled", global.llm.disabled),
       provider: asStringOr(pl, "provider", global.llm.provider),
       model: asStringOr(pl, "model", global.llm.model),
-      userPrompt: asStringOr(pl, "userPrompt", global.llm.userPrompt),
+      userPrompt: mergeUserPrompt(global.llm.userPrompt, asString(pl?.["userPrompt"])),
       piPath: asStringOr(pl, "piPath", global.llm.piPath),
       timeoutMs: asPositiveNumberOr(pl, "timeoutMs", global.llm.timeoutMs),
       maxParallel: asPositiveNumberOr(pl, "maxParallel", global.llm.maxParallel),
